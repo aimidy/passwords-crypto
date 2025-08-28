@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>參數加密測試 | Hash / HMAC / JWT (HS/RS/ES) / KDF</title>
+  <style>
+    :root{
+      --bg1:#0b0f19; --bg2:#0d1224; --card:#12182aee; --text:#e6eefc; --muted:#9db0d6;
+      --acc:#5eead4; --acc2:#60a5fa; --warn:#fbbf24; --bad:#f87171; --good:#34d399;
+      --border: #1f2a44; --glow: 0 0 24px rgba(96,165,250,.25);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; color:var(--text); background: radial-gradient(1200px 600px at 20% -10%, #132146 0%, transparent 60%),
+                 radial-gradient(1000px 500px at 120% 10%, #0a6 0%, transparent 50%),
+                 linear-gradient(180deg, var(--bg1), var(--bg2));
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Noto Sans TC", "Heiti TC", "Microsoft JhengHei", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+      letter-spacing:.2px;
+    }
+    header{ position:sticky; top:0; z-index:10; backdrop-filter:saturate(1.2) blur(8px);
+      background: linear-gradient(180deg, rgba(8,12,24,.9), rgba(8,12,24,.6)); border-bottom:1px solid var(--border);
+    }
+    .wrap{max-width:1200px; margin:0 auto; padding:18px 16px}
+    .brand{ display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; text-transform:uppercase; letter-spacing:.8px; }
+    .brand svg{filter:drop-shadow(var(--glow))}
+    nav{margin-top:12px; display:flex; gap:10px; flex-wrap:wrap}
+    .tab-btn{ border:1px solid var(--border); background: #0d1427; color:var(--text); padding:8px 14px; border-radius:999px; cursor:pointer; transition:.2s; }
+    .tab-btn[aria-current="page"]{border-color:var(--acc2); box-shadow: var(--glow)}
+    .hero{ padding:24px 16px 8px; }
+    .hero h1{margin:8px 0 6px; font-size:28px}
+    .hero p{margin:0; color:var(--muted)}
+    .grid{display:grid; grid-template-columns:1fr; gap:16px; margin:14px 0}
+    @media (min-width:880px){ .grid-2{grid-template-columns:1fr 1fr} .grid-3{grid-template-columns:1fr 1fr 1fr} }
+    .card{ background: var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; box-shadow: var(--glow); }
+    .card h2{margin:0 0 12px; font-size:18px}
+    label{display:block; font-size:12px; color:var(--muted); margin:8px 0 6px}
+    input[type="text"], input[type="number"], textarea, select{
+      width:100%; background:#0b1326; color:var(--text);
+      border:1px solid var(--border); border-radius:12px; padding:10px 12px; outline:none;
+      transition:.2s; font-family:inherit; font-size:14px;
+    }
+    textarea{min-height:110px; resize:vertical}
+    input:focus, textarea:focus, select:focus{border-color:var(--acc2); box-shadow: var(--glow)}
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .btn{ background: linear-gradient(180deg, #1b2a48, #13203b); border:1px solid var(--border);
+      color:#e8f1ff; padding:10px 14px; border-radius:12px; cursor:pointer; transition:.15s; }
+    .btn:hover{transform:translateY(-1px)}
+    .btn.primary{border-color:var(--acc2)}
+    .btn.ghost{background:transparent}
+    .btn.warn{border-color:var(--warn)}
+    .btn.good{border-color:var(--good)}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Cascadia Mono", "PingFang TC", monospace}
+    .seg{ background:#0a1022; border:1px dashed #1b2a48; border-radius:12px; padding:10px; overflow:auto }
+    .copy{ border:1px solid var(--border); border-radius:10px; padding:6px 10px; cursor:pointer; font-size:12px; background:#0b1326; color:var(--muted) }
+    .hint{font-size:12px; color:var(--muted); margin-top:6px}
+    .badge{display:inline-block; font-size:11px; padding:4px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted)}
+    .status{font-size:13px; padding:8px 10px; border-radius:10px; border:1px solid var(--border); display:inline-flex; gap:6px; align-items:center}
+    .status.good{border-color:var(--good); color:var(--good)}
+    .status.bad{border-color:var(--bad); color:var(--bad)}
+    .muted{color:var(--muted)}
+    footer{color:var(--muted); text-align:center; padding:40px 0}
+    .boom{position:fixed; inset:0; pointer-events:none}
+    .chip{position:absolute; will-change:transform, opacity; font-size:18px}
+    pre{margin:8px 0 0; white-space:pre-wrap; word-break:break-word}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="row" style="justify-content:space-between">
+        <div class="brand">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M6 10V8a6 6 0 1112 0v2" stroke="url(#g1)" stroke-width="2" stroke-linecap="round"/>
+            <rect x="4" y="10" width="16" height="10" rx="2" stroke="url(#g2)" stroke-width="2" fill="none"/>
+            <circle cx="12" cy="15" r="2" fill="#60a5fa"/>
+            <defs>
+              <linearGradient id="g1" x1="0" x2="24" y1="0" y2="24">
+                <stop stop-color="#60a5fa"/><stop offset="1" stop-color="#5eead4"/>
+              </linearGradient>
+              <linearGradient id="g2" x1="4" x2="20" y1="10" y2="20">
+                <stop stop-color="#5eead4"/><stop offset="1" stop-color="#60a5fa"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <span>參數加密測試</span>
+        </div>
+        <div class="row">
+          <span class="badge">Hash</span>
+          <span class="badge">HMAC</span>
+          <span class="badge">JWT</span>
+          <span class="badge">KDF</span>
+        </div>
+      </div>
+      <nav>
+        <button class="tab-btn" data-tab="tab-hash" aria-current="page">雜湊 Hash</button>
+        <button class="tab-btn" data-tab="tab-hmac">HMAC</button>
+        <button class="tab-btn" data-tab="tab-jwt">JWT 工具</button>
+        <button class="tab-btn" data-tab="tab-kdf">KDF / scrypt / bcrypt</button>
+        <button class="tab-btn" data-tab="tab-about">關於 / 注意事項</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>加密規則快速測試台</h1>
+      <p>快速測試 <b>SHA-1</b>、<b>SHA-256</b>、<b>HMAC</b>、<b>JWT（HS256/384/512, RS256, ES256）</b> 與 <b>PBKDF2</b>。<br/>（scrypt / bcrypt 需載入外掛引擎，見 KDF 分頁）</p>
+    </section>
+
+    <!-- Hash -->
+    <section id="tab-hash" class="card">
+      <h2>雜湊（Hash）</h2>
+      <div class="grid grid-2">
+        <div>
+          <label>原始文字</label>
+          <textarea id="hash-input" class="mono" placeholder="在此輸入要雜湊的文字"></textarea>
+          <div class="row" style="margin-top:8px">
+            <div style="min-width:180px">
+              <label>演算法</label>
+              <select id="hash-algo">
+                <option>SHA-256</option>
+                <option>SHA-1</option>
+              </select>
+            </div>
+            <button id="hash-run" class="btn primary">計算</button>
+            <button id="hash-clear" class="btn ghost">清空</button>
+          </div>
+          <div class="hint">提示：雜湊不可逆；<b class="muted">SHA-1 已不建議用於安全用途</b>。</div>
+        </div>
+        <div>
+          <label>結果（Hex） <button class="copy" data-copy="#hash-hex">複製</button></label>
+          <pre id="hash-hex" class="seg mono"></pre>
+          <label style="margin-top:10px">結果（Base64URL） <button class="copy" data-copy="#hash-b64u">複製</button></label>
+          <pre id="hash-b64u" class="seg mono"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- HMAC -->
+    <section id="tab-hmac" class="card" hidden>
+      <h2>HMAC</h2>
+      <div class="grid grid-2">
+        <div>
+          <label>訊息（Message）</label>
+          <textarea id="hmac-msg" class="mono" placeholder="Message"></textarea>
+          <div class="grid grid-2">
+            <div>
+              <label>密鑰（Secret）</label>
+              <input id="hmac-key" type="text" class="mono" placeholder="請輸入密鑰" />
+            </div>
+            <div>
+              <label>演算法</label>
+              <select id="hmac-algo">
+                <option>SHA-256</option>
+                <option>SHA-1</option>
+                <option>SHA-384</option>
+                <option>SHA-512</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button id="hmac-run" class="btn primary">簽章</button>
+            <button id="hmac-clear" class="btn ghost">清空</button>
+          </div>
+          <div class="hint">HMAC＝Keyed Hash，常用於訊息驗證。密鑰請妥善保管。</div>
+        </div>
+        <div>
+          <label>簽章（Hex） <button class="copy" data-copy="#hmac-hex">複製</button></label>
+          <pre id="hmac-hex" class="seg mono"></pre>
+          <label style="margin-top:10px">簽章（Base64URL） <button class="copy" data-copy="#hmac-b64u">複製</button></label>
+          <pre id="hmac-b64u" class="seg mono"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- JWT -->
+    <section id="tab-jwt" class="card" hidden>
+      <h2>JWT（HS256/384/512 · RS256 · ES256）</h2>
+      <div class="grid grid-2">
+        <div>
+          <label>Header（JSON）</label>
+          <textarea id="jwt-header" class="mono" spellcheck="false">{ "alg": "HS256", "typ": "JWT" }</textarea>
+
+          <label style="margin-top:8px">Payload（JSON）</label>
+          <textarea id="jwt-payload" class="mono" spellcheck="false" placeholder='{"sub":"123","name":"Alice","admin":true}'></textarea>
+
+          <div class="grid grid-2">
+            <div id="jwt-secret-wrap">
+              <label>密鑰（Secret）— 僅 HS*</label>
+              <input id="jwt-secret" type="text" class="mono" placeholder="請輸入簽署密鑰" />
+            </div>
+            <div>
+              <label>演算法</label>
+              <select id="jwt-hash">
+                <option>HS256</option>
+                <option>HS384</option>
+                <option>HS512</option>
+                <option>RS256</option>
+                <option>ES256</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="jwt-key-wrap" hidden>
+            <label>私鑰（PEM 或 JWK）— RS256/ES256</label>
+            <textarea id="jwt-priv" class="mono" placeholder="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n或貼上 JWK 物件"></textarea>
+            <label>公鑰（PEM 或 JWK）— 驗證用</label>
+            <textarea id="jwt-pub" class="mono" placeholder="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n或貼上 JWK 物件"></textarea>
+            <div class="row" style="margin-top:8px">
+              <button id="jwt-gen-key" class="btn">生成金鑰對</button>
+              <button id="jwt-clear-keys" class="btn ghost">清空金鑰</button>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <button id="jwt-issue" class="btn primary">簽發 JWT</button>
+            <button id="jwt-load-sample" class="btn">載入範例</button>
+            <button id="jwt-add-exp" class="btn warn">exp +1h</button>
+            <button id="jwt-clear" class="btn ghost">清空</button>
+          </div>
+          <div class="hint">注意：JWT 一旦簽發即不可更改；請避免在前端暴露敏感資料。RS/ES 模式需提供金鑰或一鍵產生。</div>
+        </div>
+
+        <div>
+          <label>JWT Token <button class="copy" data-copy="#jwt-token">複製</button></label>
+          <textarea id="jwt-token" class="mono" placeholder="簽發或貼上 Token 以解析/驗證"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button id="jwt-parse" class="btn">解析 Token</button>
+            <button id="jwt-verify" class="btn good">驗證簽章</button>
+          </div>
+
+          <div id="jwt-status" class="status" style="margin-top:10px">
+            <span>尚未驗證</span>
+          </div>
+
+          <div class="grid grid-3" style="margin-top:12px">
+            <div>
+              <label>Header（解碼）</label>
+              <pre id="jwt-out-header" class="seg mono"></pre>
+            </div>
+            <div>
+              <label>Payload（解碼）</label>
+              <pre id="jwt-out-payload" class="seg mono"></pre>
+            </div>
+            <div>
+              <label>Signature（Hex / DER->JOSE）</label>
+              <pre id="jwt-out-sighex" class="seg mono"></pre>
+            </div>
+          </div>
+
+          <label style="margin-top:10px">Base64URL 段</label>
+          <pre id="jwt-segments" class="seg mono"></pre>
+          <div class="hint" id="jwt-exp-hint"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KDF / scrypt / bcrypt -->
+    <section id="tab-kdf" class="card" hidden>
+      <h2>密鑰導出 & 密碼雜湊（PBKDF2 / scrypt / bcrypt）</h2>
+      <div class="grid grid-3">
+        <!-- PBKDF2 -->
+        <div class="card" style="background:#0f1730">
+          <h3 style="margin-top:0">PBKDF2（Web Crypto）</h3>
+          <label>密碼（Password）</label>
+          <input id="pbkdf2-pass" type="text" class="mono" placeholder="password" />
+          <label>Salt</label>
+          <input id="pbkdf2-salt" type="text" class="mono" placeholder="salt" />
+          <div class="grid grid-3">
+            <div>
+              <label>迭代（iterations）</label>
+              <input id="pbkdf2-iters" type="number" value="100000" />
+            </div>
+            <div>
+              <label>長度（bytes）</label>
+              <input id="pbkdf2-len" type="number" value="32" />
+            </div>
+            <div>
+              <label>雜湊</label>
+              <select id="pbkdf2-hash"><option>SHA-256</option><option>SHA-384</option><option>SHA-512</option></select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button id="pbkdf2-run" class="btn primary">Derive</button>
+            <button id="pbkdf2-clear" class="btn ghost">清空</button>
+          </div>
+          <label style="margin-top:8px">輸出（Hex） <button class="copy" data-copy="#pbkdf2-hex">複製</button></label>
+          <pre id="pbkdf2-hex" class="seg mono"></pre>
+          <label>輸出（Base64URL） <button class="copy" data-copy="#pbkdf2-b64u">複製</button></label>
+          <pre id="pbkdf2-b64u" class="seg mono"></pre>
+        </div>
+
+        <!-- scrypt -->
+        <div class="card" style="background:#0f1730">
+          <h3 style="margin-top:0">scrypt（需外掛引擎）</h3>
+          <div class="hint">瀏覽器沒有內建 scrypt，本頁提供可選外掛（線上載入）。</div>
+          <label>密碼（Password）</label>
+          <input id="scrypt-pass" type="text" class="mono" placeholder="password" />
+          <label>Salt</label>
+          <input id="scrypt-salt" type="text" class="mono" placeholder="salt" />
+          <div class="grid grid-4">
+            <div><label>N</label><input id="scrypt-N" type="number" value="16384"/></div>
+            <div><label>r</label><input id="scrypt-r" type="number" value="8"/></div>
+            <div><label>p</label><input id="scrypt-p" type="number" value="1"/></div>
+            <div><label>長度（bytes）</label><input id="scrypt-len" type="number" value="32"/></div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button id="scrypt-load" class="btn">載入 scrypt 引擎</button>
+            <button id="scrypt-run" class="btn primary">Derive</button>
+            <button id="scrypt-clear" class="btn ghost">清空</button>
+          </div>
+          <label style="margin-top:8px">輸出（Hex） <button class="copy" data-copy="#scrypt-hex">複製</button></label>
+          <pre id="scrypt-hex" class="seg mono"></pre>
+          <label>輸出（Base64URL） <button class="copy" data-copy="#scrypt-b64u">複製</button></label>
+          <pre id="scrypt-b64u" class="seg mono"></pre>
+        </div>
+
+        <!-- bcrypt -->
+        <div class="card" style="background:#0f1730">
+          <h3 style="margin-top:0">bcrypt（需外掛引擎）</h3>
+          <div class="hint">瀏覽器沒有內建 bcrypt，本頁提供可選外掛（線上載入）。</div>
+          <label>密碼（Password）</label>
+          <input id="bcrypt-pass" type="text" class="mono" placeholder="password" />
+          <div class="grid grid-2">
+            <div>
+              <label>成本（cost / rounds）</label>
+              <input id="bcrypt-cost" type="number" value="10" />
+            </div>
+            <div>
+              <label>驗證用 Hash（可選）</label>
+              <input id="bcrypt-hash" type="text" class="mono" placeholder="$2b$10$..." />
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button id="bcrypt-load" class="btn">載入 bcrypt 引擎</button>
+            <button id="bcrypt-hash-run" class="btn primary">Hash</button>
+            <button id="bcrypt-verify" class="btn good">Compare</button>
+            <button id="bcrypt-clear" class="btn ghost">清空</button>
+          </div>
+          <label style="margin-top:8px">輸出 Hash <button class="copy" data-copy="#bcrypt-out">複製</button></label>
+          <pre id="bcrypt-out" class="seg mono"></pre>
+          <div id="bcrypt-status" class="hint"></div>
+        </div>
+      </div>
+      <div class="hint" style="margin-top:8px">外掛來源採常見 CDN（可自改）。如需完全離線單檔，我可提供內嵌版（體積會增加）。</div>
+    </section>
+
+    <!-- About -->
+    <section id="tab-about" class="card" hidden>
+      <h2>關於 / 使用注意</h2>
+      <ul>
+        <li>本工具僅作為開發/教學測試用途。請勿上傳私密資料。</li>
+        <li>SHA-1 已被證實可碰撞，不建議用於安全敏感情境。</li>
+        <li>JWT HS 系列屬於對稱金鑰；RS/ES 屬非對稱。<b>請勿把私鑰放到前端生產環境</b>。</li>
+        <li>驗證時除簽章外，務必檢查 <code>iss</code>/<code>aud</code>/<code>exp</code>/<code>nbf</code>/<code>iat</code> 等聲明。</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div>© 2025 參數加密測試 · Built with Web Crypto API</div>
+  </footer>
+
+  <div class="boom" aria-hidden="true"></div>
+
+  <script>
+  // ---------- utilities ----------
+  const $ = sel => document.querySelector(sel);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  function strToU8(s){ return enc.encode(s) }
+  function u8ToStr(u8){ return dec.decode(u8) }
+
+  function bufToHex(buf){
+    const v = new Uint8Array(buf), h = Array(v.length);
+    for (let i=0;i<v.length;i++){ h[i] = v[i].toString(16).padStart(2,'0') }
+    return h.join('');
+  }
+  function b64FromU8(u8){ let s = ''; for (let i=0;i<u8.length;i++) s += String.fromCharCode(u8[i]); return btoa(s) }
+  function u8FromB64(b64){ const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i); return u8 }
+  function b64uEncodeU8(u8){ return b64FromU8(u8).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') }
+  function b64uEncodeStr(s){ return b64uEncodeU8(strToU8(s)) }
+  function b64uDecodeToU8(s){ let b64 = s.replace(/-/g,'+').replace(/_/g,'/'); const pad = b64.length % 4; if (pad) b64 += '='.repeat(4-pad); return u8FromB64(b64) }
+
+  async function digest(algo, msg){ return await crypto.subtle.digest(algo, strToU8(msg)) }
+  async function hmacSign(hash, keyStr, msgStr){
+    const key = await crypto.subtle.importKey('raw', strToU8(keyStr), { name:'HMAC', hash:{name:hash} }, false, ['sign']);
+    return await crypto.subtle.sign('HMAC', key, strToU8(msgStr));
+  }
+
+  function celebrate(){
+    const host = $('.boom');
+    for (let i=0;i<24;i++){
+      const el = document.createElement('div'); el.className = 'chip'; el.textContent = i%3===0 ? '🎉' : (i%3===1 ? '✨' : '💫');
+      el.style.left = (50 + (Math.random()*40 - 20)) + 'vw'; el.style.top = (30 + Math.random()*10) + 'vh'; el.style.opacity = '1'; host.appendChild(el);
+      const dx = (Math.random()*2 - 1) * 200; const dy = 300 + Math.random()*200; const rot = (Math.random()*2 - 1) * 180; const duration = 800 + Math.random()*800;
+      el.animate([{ transform:`translate(0,0) rotate(0deg)`, opacity:1 },{ transform:`translate(${dx}px, ${dy}px) rotate(${rot}deg)`, opacity:0 }], { duration, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards' }).onfinish = ()=> el.remove();
+    }
+  }
+  async function safeRun(fn){ try{ await fn() } catch(err){ console.error(err); alert('發生錯誤：' + (err?.message || err)) } }
+
+  // ---------- tabs ----------
+  $$('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const id = btn.dataset.tab;
+      $$('.tab-btn').forEach(b=>b.removeAttribute('aria-current'));
+      btn.setAttribute('aria-current','page');
+      ['tab-hash','tab-hmac','tab-jwt','tab-kdf','tab-about'].forEach(t=>{ const el = $('#'+t); if (!el) return; el.hidden = (t !== id); });
+      $('#'+id).scrollIntoView({behavior:'smooth', block:'start'});
+    });
+  });
+
+  // ---------- Hash ----------
+  $('#hash-run').addEventListener('click', ()=>safeRun(async ()=>{
+    const msg = $('#hash-input').value || '';
+    const algoSel = $('#hash-algo').value; const algo = (algoSel === 'SHA-1') ? 'SHA-1' : 'SHA-256';
+    const out = await digest(algo, msg); const u8 = new Uint8Array(out);
+    $('#hash-hex').textContent = bufToHex(out); $('#hash-b64u').textContent = b64uEncodeU8(u8);
+  }));
+  $('#hash-clear').addEventListener('click', ()=>{ $('#hash-input').value=''; $('#hash-hex').textContent=''; $('#hash-b64u').textContent='' });
+
+  // ---------- HMAC ----------
+  $('#hmac-run').addEventListener('click', ()=>safeRun(async ()=>{
+    const msg = $('#hmac-msg').value || ''; const key = $('#hmac-key').value || ''; const algo = $('#hmac-algo').value;
+    const sig = await hmacSign(algo, key, msg); const u8 = new Uint8Array(sig);
+    $('#hmac-hex').textContent = bufToHex(sig); $('#hmac-b64u').textContent = b64uEncodeU8(u8);
+  }));
+  $('#hmac-clear').addEventListener('click', ()=>{ $('#hmac-msg').value=''; $('#hmac-key').value=''; $('#hmac-hex').textContent=''; $('#hmac-b64u').textContent='' });
+
+  // ---------- copy buttons ----------
+  function bindCopy(){ $$('.copy').forEach(btn=>{ btn.addEventListener('click', async ()=>{ const sel = btn.getAttribute('data-copy'); const el = $(sel); const text = (el.tagName === 'TEXTAREA') ? el.value : el.textContent; if (!text) return; await navigator.clipboard.writeText(text); const prev = btn.textContent; btn.textContent = '已複製'; setTimeout(()=>btn.textContent = prev, 1200); }); }); }
+  bindCopy();
+
+  // ---------- JWT (HS/RS/ES) ----------
+  function parseJSONSafe(s){ try{ return JSON.parse(s) } catch { return null } }
+  function setStatus(ok, msg){ const box = $('#jwt-status'); box.classList.remove('good','bad'); if (ok===true){ box.classList.add('good'); box.innerHTML = '✅ 驗證成功 · ' + (msg||'簽章相符'); celebrate(); } else if (ok===false){ box.classList.add('bad'); box.innerHTML = '⛔ 驗證失敗 · ' + (msg||'簽章不符') } else { box.innerHTML = '尚未驗證' } }
+  function nowSec(){ return Math.floor(Date.now()/1000) }
+
+  function ensureHeaderAlg(){
+    const hdr = parseJSONSafe($('#jwt-header').value) || {}; const sel = $('#jwt-hash').value; hdr.typ='JWT'; hdr.alg = sel || 'HS256'; $('#jwt-header').value = JSON.stringify(hdr, null, 2);
+    // toggle key inputs
+    const isHS = hdr.alg.startsWith('HS'); $('#jwt-secret-wrap').hidden = !isHS; $('#jwt-key-wrap').hidden = isHS;
+    return hdr;
+  }
+  $('#jwt-hash').addEventListener('change', ensureHeaderAlg);
+  ensureHeaderAlg();
+
+  // PEM & JWK helpers
+  function pemToBin(pem){ const base64 = pem.replace(/-----BEGIN [\s\S]*?-----/g,'').replace(/-----END [\s\S]*?-----/g,'').replace(/\s+/g,''); return u8FromB64(base64).buffer }
+  function binToPem(bin, tag){ const b64 = b64FromU8(new Uint8Array(bin)); const lines = b64.match(/.{1,64}/g).join('\n'); return `-----BEGIN ${tag}-----\n${lines}\n-----END ${tag}-----` }
+
+  async function importPrivateKey(alg){
+    const txt = ($('#jwt-priv').value||'').trim(); if (!txt) throw new Error('請提供私鑰');
+    const isJwk = txt.startsWith('{');
+    if (alg==='RS256'){
+      const algo = {name:'RSASSA-PKCS1-v1_5', hash:'SHA-256'};
+      if (isJwk){ const jwk = JSON.parse(txt); return await crypto.subtle.importKey('jwk', jwk, algo, false, ['sign']) }
+      const pkcs8 = pemToBin(txt); return await crypto.subtle.importKey('pkcs8', pkcs8, algo, false, ['sign']);
+    } else if (alg==='ES256'){
+      const algo = {name:'ECDSA', namedCurve:'P-256'};
+      if (isJwk){ const jwk = JSON.parse(txt); return await crypto.subtle.importKey('jwk', jwk, algo, false, ['sign']) }
+      const pkcs8 = pemToBin(txt); return await crypto.subtle.importKey('pkcs8', pkcs8, algo, false, ['sign']);
+    }
+    throw new Error('不支援的簽章演算法');
+  }
+  async function importPublicKey(alg){
+    const txt = ($('#jwt-pub').value||'').trim(); if (!txt) throw new Error('請提供公鑰');
+    const isJwk = txt.startsWith('{');
+    if (alg==='RS256'){
+      const algo = {name:'RSASSA-PKCS1-v1_5', hash:'SHA-256'};
+      if (isJwk){ const jwk = JSON.parse(txt); return await crypto.subtle.importKey('jwk', jwk, algo, false, ['verify']) }
+      const spki = pemToBin(txt); return await crypto.subtle.importKey('spki', spki, algo, false, ['verify']);
+    } else if (alg==='ES256'){
+      const algo = {name:'ECDSA', namedCurve:'P-256'};
+      if (isJwk){ const jwk = JSON.parse(txt); return await crypto.subtle.importKey('jwk', jwk, algo, false, ['verify']) }
+      const spki = pemToBin(txt); return await crypto.subtle.importKey('spki', spki, algo, false, ['verify']);
+    }
+    throw new Error('不支援的驗證演算法');
+  }
+
+  async function generateKeypair(alg){
+    if (alg==='RS256'){
+      const kp = await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5', modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:'SHA-256'}, true, ['sign','verify']);
+      const pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey); const spki = await crypto.subtle.exportKey('spki', kp.publicKey);
+      $('#jwt-priv').value = binToPem(pkcs8, 'PRIVATE KEY'); $('#jwt-pub').value = binToPem(spki, 'PUBLIC KEY');
+    } else if (alg==='ES256'){
+      const kp = await crypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify']);
+      const pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey); const spki = await crypto.subtle.exportKey('spki', kp.publicKey);
+      $('#jwt-priv').value = binToPem(pkcs8, 'PRIVATE KEY'); $('#jwt-pub').value = binToPem(spki, 'PUBLIC KEY');
+    } else {
+      alert('請切換到 RS256 或 ES256');
+    }
+  }
+
+  // ECDSA DER <-> JOSE (r||s)
+  function derToJose(derU8, size){
+    // parse very small subset of DER SEQUENCE of two INTEGERs
+    let i=0; if (derU8[i++]!==0x30) throw new Error('DER: not a sequence'); const seqLen = derU8[i++] & 0xff; // assume < 128
+    if (derU8[i++]!==0x02) throw new Error('DER: bad int R'); let rLen = derU8[i++] & 0xff; let r = derU8.slice(i, i+rLen); i+=rLen;
+    if (derU8[i++]!==0x02) throw new Error('DER: bad int S'); let sLen = derU8[i++] & 0xff; let s = derU8.slice(i, i+sLen);
+    // strip leading zeros, then pad to size
+    if (r[0]===0x00) r = r.slice(1); if (s[0]===0x00) s = s.slice(1);
+    const rOut = new Uint8Array(size); rOut.set(r, size - r.length);
+    const sOut = new Uint8Array(size); sOut.set(s, size - s.length);
+    const out = new Uint8Array(size*2); out.set(rOut,0); out.set(sOut,size); return out;
+  }
+  function joseToDer(joseU8){
+    const size = joseU8.length/2; const r = joseU8.slice(0,size); const s = joseU8.slice(size);
+    function trimAndPad(x){ let i=0; while(i<x.length && x[i]===0) i++; let v = x.slice(i); if (v.length===0) v = new Uint8Array([0]); if (v[0]&0x80){ // add leading 0 to signify positive
+        const t = new Uint8Array(v.length+1); t[0]=0; t.set(v,1); v=t; }
+      return v; }
+    const rDer = trimAndPad(r); const sDer = trimAndPad(s);
+    const totalLen = 2 + rDer.length + 2 + sDer.length; const out = new Uint8Array(2 + totalLen);
+    let p=0; out[p++]=0x30; out[p++]=totalLen; out[p++]=0x02; out[p++]=rDer.length; out.set(rDer,p); p+=rDer.length; out[p++]=0x02; out[p++]=sDer.length; out.set(sDer,p);
+    return out;
+  }
+
+  async function jwtSign(){
+    const header = ensureHeaderAlg(); const payload = parseJSONSafe($('#jwt-payload').value); if (!payload) throw new Error('Payload 不是合法 JSON');
+    const headerB64u = b64uEncodeStr(JSON.stringify(header)); const payloadB64u = b64uEncodeStr(JSON.stringify(payload)); const signingInput = `${headerB64u}.${payloadB64u}`;
+    const alg = header.alg;
+    let sigU8;
+    if (alg.startsWith('HS')){
+      const secret = $('#jwt-secret').value || ''; const hash = alg==='HS512'?'SHA-512':(alg==='HS384'?'SHA-384':'SHA-256');
+      const sig = await hmacSign(hash, secret, signingInput); sigU8 = new Uint8Array(sig);
+    } else if (alg==='RS256'){
+      const key = await importPrivateKey('RS256'); const sig = await crypto.subtle.sign({name:'RSASSA-PKCS1-v1_5'}, key, strToU8(signingInput)); sigU8 = new Uint8Array(sig);
+    } else if (alg==='ES256'){
+      const key = await importPrivateKey('ES256'); const der = new Uint8Array(await crypto.subtle.sign({name:'ECDSA', hash:'SHA-256'}, key, strToU8(signingInput))); sigU8 = derToJose(der, 32);
+    } else { throw new Error('不支援的演算法'); }
+    const sigB64u = b64uEncodeU8(sigU8); const token = `${signingInput}.${sigB64u}`;
+    $('#jwt-token').value = token; $('#jwt-segments').textContent = `header: ${headerB64u}\npayload: ${payloadB64u}\nsignature: ${sigB64u}`; $('#jwt-out-sighex').textContent = bufToHex(sigU8);
+    setStatus(null);
+  }
+
+  function jwtParseOnly(){
+    const tok = ($('#jwt-token').value || '').trim(); if (!tok){ setStatus(null); return }
+    const parts = tok.split('.'); if (parts.length !== 3){ setStatus(false, 'Token 結構不正確'); return }
+    const [h,p,s] = parts; try{
+      const hdr = parseJSONSafe(u8ToStr(b64uDecodeToU8(h))); const pl  = parseJSONSafe(u8ToStr(b64uDecodeToU8(p)));
+      $('#jwt-out-header').textContent = JSON.stringify(hdr, null, 2); $('#jwt-out-payload').textContent = JSON.stringify(pl, null, 2);
+      $('#jwt-segments').textContent = `header: ${h}\npayload: ${p}\nsignature: ${s}`; $('#jwt-out-sighex').textContent = '';
+      if (pl && typeof pl.exp === 'number'){ const now = nowSec(); const left = pl.exp - now; const status = left > 0 ? `有效，剩餘 ${Math.floor(left/60)} 分鐘` : `已過期 ${Math.abs(Math.floor(left/60))} 分鐘`; $('#jwt-exp-hint').innerHTML = `exp：${new Date(pl.exp*1000).toLocaleString()}（${status}）`; } else { $('#jwt-exp-hint').textContent = '' }
+      setStatus(null);
+    }catch(e){ setStatus(false, 'Base64URL 解碼或 JSON 解析失敗') }
+  }
+
+  async function jwtVerify(){
+    const tok = ($('#jwt-token').value || '').trim(); if (!tok){ setStatus(false, '請先提供 Token'); return }
+    const parts = tok.split('.'); if (parts.length !== 3){ setStatus(false, 'Token 結構不正確'); return }
+    const [h,p,sigB64u] = parts; const hdr = parseJSONSafe(u8ToStr(b64uDecodeToU8(h))); const payload = parseJSONSafe(u8ToStr(b64uDecodeToU8(p)));
+    if (!hdr){ setStatus(false, 'Header 解析失敗'); return }
+    const signingInput = `${h}.${p}`; const alg = hdr.alg || 'HS256';
+    let ok = false; let sigShownHex = '';
+    try{
+      if (alg.startsWith('HS')){
+        const secret = $('#jwt-secret').value || ''; const hash = alg==='HS512'?'SHA-512':(alg==='HS384'?'SHA-384':'SHA-256');
+        const sig = await hmacSign(hash, secret, signingInput); const want = b64uEncodeU8(new Uint8Array(sig)); ok = (want === sigB64u); sigShownHex = bufToHex(sig);
+      } else if (alg==='RS256'){
+        const pub = await importPublicKey('RS256'); const okBool = await crypto.subtle.verify({name:'RSASSA-PKCS1-v1_5'}, pub, b64uDecodeToU8(sigB64u), strToU8(signingInput)); ok = !!okBool; sigShownHex = bufToHex(b64uDecodeToU8(sigB64u));
+      } else if (alg==='ES256'){
+        const pub = await importPublicKey('ES256'); const der = joseToDer(b64uDecodeToU8(sigB64u)); const okBool = await crypto.subtle.verify({name:'ECDSA', hash:'SHA-256'}, pub, der, strToU8(signingInput)); ok = !!okBool; sigShownHex = bufToHex(der);
+      } else { throw new Error('不支援的演算法: '+alg) }
+    }catch(e){ setStatus(false, '驗證異常：'+e.message); return }
+
+    $('#jwt-out-header').textContent = JSON.stringify(hdr, null, 2); $('#jwt-out-payload').textContent = JSON.stringify(payload, null, 2);
+    $('#jwt-segments').textContent = `header: ${h}\npayload: ${p}\nsignature: ${sigB64u}`; $('#jwt-out-sighex').textContent = sigShownHex;
+
+    // iat/nbf/exp checks
+    let warn = ''; const now = nowSec(); if (payload){ if (typeof payload.nbf === 'number' && now < payload.nbf) warn += '尚未到 nbf 生效時間；'; if (typeof payload.exp === 'number'){ const left = payload.exp - now; warn += left > 0 ? `exp 尚餘 ${Math.floor(left/60)} 分鐘；` : '已超過 exp；'; $('#jwt-exp-hint').innerHTML = `exp：${new Date(payload.exp*1000).toLocaleString()}（${left>0?'有效':'過期'}）`; } else { $('#jwt-exp-hint').textContent = '' } }
+    setStatus(ok, ok ? (warn||'簽章相符') : '簽章不符 / 金鑰或密鑰錯誤'); if (ok) celebrate();
+  }
+
+  $('#jwt-issue').addEventListener('click', ()=>safeRun(jwtSign));
+  $('#jwt-parse').addEventListener('click', jwtParseOnly);
+  $('#jwt-verify').addEventListener('click', ()=>safeRun(jwtVerify));
+  $('#jwt-clear').addEventListener('click', ()=>{ $('#jwt-token').value=''; $('#jwt-out-header').textContent=''; $('#jwt-out-payload').textContent=''; $('#jwt-out-sighex').textContent=''; $('#jwt-segments').textContent=''; $('#jwt-exp-hint').textContent=''; setStatus(null) });
+  $('#jwt-load-sample').addEventListener('click', ()=>{ const now = nowSec(); const sample = { iss: "https://example.com", sub: ''+Math.floor(Math.random()*1e8), aud: "test-audience", iat: now, nbf: now, exp: now + 3600, scope: ["read","write"], feature_flag: { beta:true } }; $('#jwt-payload').value = JSON.stringify(sample, null, 2) });
+  $('#jwt-add-exp').addEventListener('click', ()=>{ const pl = parseJSONSafe($('#jwt-payload').value) || {}; pl.iat = nowSec(); pl.exp = pl.iat + 3600; $('#jwt-payload').value = JSON.stringify(pl, null, 2) });
+  $('#jwt-gen-key').addEventListener('click', ()=>safeRun(async ()=>{ await generateKeypair($('#jwt-hash').value) }));
+  $('#jwt-clear-keys').addEventListener('click', ()=>{ $('#jwt-priv').value=''; $('#jwt-pub').value='' });
+
+  // ---------- PBKDF2 ----------
+  async function pbkdf2(){
+    const pass = $('#pbkdf2-pass').value||''; const salt = $('#pbkdf2-salt').value||''; const iters = parseInt($('#pbkdf2-iters').value||'100000',10); const len = parseInt($('#pbkdf2-len').value||'32',10); const hash = $('#pbkdf2-hash').value;
+    const key = await crypto.subtle.importKey('raw', strToU8(pass), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash, iterations: iters, salt: strToU8(salt)}, key, len*8);
+    const u8 = new Uint8Array(bits); $('#pbkdf2-hex').textContent = bufToHex(u8); $('#pbkdf2-b64u').textContent = b64uEncodeU8(u8);
+  }
+  $('#pbkdf2-run').addEventListener('click', ()=>safeRun(pbkdf2));
+  $('#pbkdf2-clear').addEventListener('click', ()=>{ $('#pbkdf2-pass').value=''; $('#pbkdf2-salt').value=''; $('#pbkdf2-hex').textContent=''; $('#pbkdf2-b64u').textContent='' });
+
+  // ---------- scrypt / bcrypt dynamic loaders ----------
+  function loadScript(src){ return new Promise((res,rej)=>{ const s = document.createElement('script'); s.src = src; s.onload=()=>res(); s.onerror=()=>rej(new Error('載入失敗: '+src)); document.head.appendChild(s); }) }
+  async function ensureScrypt(){ if (window.scrypt) return true; try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/scrypt-js/3.0.1/scrypt.min.js'); return !!window.scrypt } catch{ return false } }
+  async function ensureBcrypt(){ if (window.dcodeIO && window.dcodeIO.bcrypt) return true; try{ await loadScript('https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js'); return !!(window.dcodeIO && window.dcodeIO.bcrypt) } catch{ return false } }
+
+  $('#scrypt-load').addEventListener('click', async ()=>{ const ok = await ensureScrypt(); alert(ok? 'scrypt 引擎就緒 ✅':'載入失敗，請確認網路/允許 CDN'); });
+  $('#bcrypt-load').addEventListener('click', async ()=>{ const ok = await ensureBcrypt(); alert(ok? 'bcrypt 引擎就緒 ✅':'載入失敗，請確認網路/允許 CDN'); });
+
+  $('#scrypt-run').addEventListener('click', ()=>safeRun(async ()=>{
+    if (!(await ensureScrypt())) throw new Error('尚未載入 scrypt 引擎');
+    const pass = strToU8($('#scrypt-pass').value||''); const salt = strToU8($('#scrypt-salt').value||'');
+    const N = parseInt($('#scrypt-N').value||'16384',10), r = parseInt($('#scrypt-r').value||'8',10), p = parseInt($('#scrypt-p').value||'1',10), dkLen = parseInt($('#scrypt-len').value||'32',10);
+    const out = new Uint8Array(dkLen);
+    await window.scrypt.scrypt(pass, salt, N, r, p, dkLen).then(u8=>{ out.set(u8) });
+    $('#scrypt-hex').textContent = bufToHex(out); $('#scrypt-b64u').textContent = b64uEncodeU8(out);
+  }));
+  $('#scrypt-clear').addEventListener('click', ()=>{ $('#scrypt-pass').value=''; $('#scrypt-salt').value=''; $('#scrypt-hex').textContent=''; $('#scrypt-b64u').textContent='' });
+
+  $('#bcrypt-hash-run').addEventListener('click', ()=>safeRun(async ()=>{
+    if (!(await ensureBcrypt())) throw new Error('尚未載入 bcrypt 引擎');
+    const bcrypt = window.dcodeIO.bcrypt; const pass = $('#bcrypt-pass').value||''; const cost = parseInt($('#bcrypt-cost').value||'10',10);
+    const salt = bcrypt.genSaltSync(cost); const hash = bcrypt.hashSync(pass, salt); $('#bcrypt-out').textContent = hash; $('#bcrypt-status').textContent = '已生成 hash（$2b$ 格式）';
+  }));
+  $('#bcrypt-verify').addEventListener('click', ()=>safeRun(async ()=>{
+    if (!(await ensureBcrypt())) throw new Error('尚未載入 bcrypt 引擎');
+    const bcrypt = window.dcodeIO.bcrypt; const pass = $('#bcrypt-pass').value||''; const hash = $('#bcrypt-hash').value||$('#bcrypt-out').textContent||''; if (!hash) throw new Error('請提供 hash');
+    const ok = bcrypt.compareSync(pass, hash); $('#bcrypt-status').textContent = ok ? '✅ 密碼與 hash 相符' : '⛔ 不相符';
+  }));
+  $('#bcrypt-clear').addEventListener('click', ()=>{ $('#bcrypt-pass').value=''; $('#bcrypt-hash').value=''; $('#bcrypt-out').textContent=''; $('#bcrypt-status').textContent='' });
+
+  </script>
+</body>
+</html>
